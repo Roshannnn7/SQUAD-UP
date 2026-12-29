@@ -9,6 +9,7 @@ const {
   createNotification,
   logActivity,
 } = require('../utils/gamification');
+const { deleteSquadCascade } = require('../utils/userCleanup');
 
 async function enrichSquad(squad, allUsersMap, allProjects, allActivities, allStandups = [], allRequests = []) {
   const members = (squad.members || []).map(m => {
@@ -353,9 +354,7 @@ router.delete('/:id', verifyToken, async (req, res) => {
     const isAdmin = (squad.members || []).some(m => m.userId === req.user.id && m.role === 'admin');
     if (!isAdmin) return res.status(403).json({ success: false, error: 'Only the squad admin can delete this squad.' });
 
-    await store.projects.deleteMany({ squadId: squad.id });
-    await store.squadMessages.deleteMany({ squadId: squad.id });
-    await store.squads.deleteById(squad.id);
+    await deleteSquadCascade(squad.id);
     res.status(200).json({ success: true, message: 'Squad deleted.' });
   } catch (error) {
     console.error('Delete squad error:', error);

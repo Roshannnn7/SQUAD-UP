@@ -827,4 +827,74 @@ router.delete('/notifications/:id', verifyToken, async (req, res) => {
   }
 });
 
+// ==================== USER REPORTS ====================
+router.post('/reports', verifyToken, async (req, res) => {
+  try {
+    const {
+      targetType = 'user',
+      targetId,
+      targetLabel = '',
+      reportedUserId = '',
+      reason,
+      details = '',
+    } = req.body;
+
+    if (!targetId || !reason || !String(reason).trim()) {
+      return res.status(400).json({ success: false, error: 'Target and reason are required.' });
+    }
+    const allowedTypes = ['user', 'squad', 'forum_thread', 'resource', 'message'];
+    const cleanType = allowedTypes.includes(targetType) ? targetType : 'user';
+    const cleanReportedUserId = cleanType === 'user' ? targetId : reportedUserId;
+
+    if (cleanReportedUserId && cleanReportedUserId === req.user.id) {
+      return res.status(400).json({ success: false, error: 'You cannot report yourself.' });
+    }
+
+    const existingOpen = await store.reports.find({
+      reporterId: req.user.id,
+      targetType: cleanType,
+      targetId,
+      status: 'open',
+    });
+    if (existingOpen.length > 0) {
+      return res.status(409).json({ success: false, error: 'You already have an open report for this item.' });
+    }
+
+    let resolvedLabel = String(targetLabel || '').trim();
+    if (!resolvedLabel && cleanType === 'user') {
+      const targetUser = await store.users.findById(targetId);
+      resolvedLabel = targetUser ? `${targetUser.name} (${targetUser.email})` : targetId;
+    }
+
+    const report = await store.reports.insert({
+      reporterId: req.user.id,
+      targetType: cleanType,
+      targetId,
+      targetLabel: resolvedLabel || targetId,
+      reportedUserId: cleanReportedUserId || '',
+      reason: String(reason).trim(),
+      details: String(details || '').trim(),
+      status: 'open',
+    });
+
+    const io = req.app.get('io');
+    const admins = await store.users.find({ role: 'admin' });
+    for (const adm of admins) {
+      if (adm.status !== 'suspended') {
+        await createNotification(io, adm.id, {
+          type: 'warning',
+          title: 'New Moderation Report',
+          description: `${req.user.name} reported ${resolvedLabel || cleanType} (${report.reason}).`,
+          link: '/admin?tab=reports',
+        });
+      }
+    }
+
+    res.status(201).json({ success: true, data: report, message: 'Report submitted to administrators.' });
+  } catch (error) {
+    console.error('Create report error:', error);
+    res.status(500).json({ success: false, error: 'Server error' });
+  }
+});
+
 module.exports = router;

@@ -31,6 +31,8 @@ const Notifications = lazy(() => import('./pages/Notifications'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Community = lazy(() => import('./pages/Community'));
 const HackathonDetail = lazy(() => import('./pages/HackathonDetail'));
+const Admin = lazy(() => import('./pages/Admin'));
+const AdminSetup = lazy(() => import('./pages/AdminSetup'));
 
 const PageLoader = () => (
   <div style={{
@@ -46,6 +48,14 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/auth" replace />;
+  return children;
+}
+
+function AdminRoute({ children }) {
+  const { isAuthenticated, loading, user } = useAuth();
+  if (loading) return <PageLoader />;
+  if (!isAuthenticated) return <Navigate to="/auth" replace />;
+  if (user?.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return children;
 }
 
@@ -78,6 +88,9 @@ function AppRoutes() {
       {/* Public */}
       <Route path="/" element={<Landing />} />
       <Route path="/auth" element={<Auth />} />
+      <Route path="/admin-setup" element={
+        <Suspense fallback={<PageLoader />}><AdminSetup /></Suspense>
+      } />
 
       {/* Onboarding */}
       <Route path="/onboarding" element={
@@ -166,6 +179,11 @@ function AppRoutes() {
         <ProtectedRoute>
           <Suspense fallback={<PageLoader />}><Analytics /></Suspense>
         </ProtectedRoute>
+      } />
+      <Route path="/admin" element={
+        <AdminRoute>
+          <Suspense fallback={<PageLoader />}><Admin /></Suspense>
+        </AdminRoute>
       } />
 
       <Route path="*" element={<NotFound />} />

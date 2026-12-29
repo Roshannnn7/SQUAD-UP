@@ -5,7 +5,7 @@ const morgan = require('morgan');
 const http = require('http');
 const { Server } = require('socket.io');
 const { connectDB, isMongoConnected } = require('./src/config/db');
-const { seedIfEmpty } = require('./src/db/seed');
+const { seedIfEmpty, ensureAdminAccount } = require('./src/db/seed');
 const { setupSocketHandlers } = require('./src/socket/events');
 
 const app = express();
@@ -65,7 +65,13 @@ app.use('/api/projects', require('./src/routes/projects'));
 app.use('/api/mentors', require('./src/routes/mentors'));
 app.use('/api/forum', require('./src/routes/forum'));
 app.use('/api/messages', require('./src/routes/messages'));
+app.use('/api/admin', require('./src/routes/admin'));
 app.use('/api', require('./src/routes/community'));
+
+// JSON 404 for unknown API routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: 'API endpoint not found.' });
+});
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -78,6 +84,7 @@ const PORT = process.env.PORT || 5000;
 async function startServer() {
   await connectDB();
   await seedIfEmpty();
+  await ensureAdminAccount();
   server.listen(PORT, () => {
     console.log(`🚀 Squad Up API running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   });

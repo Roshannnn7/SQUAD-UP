@@ -3,8 +3,16 @@ const crypto = require('crypto');
 const router = express.Router();
 const store = require('../db/store');
 const { hashPassword, verifyPassword } = require('../db/seed');
-const { verifyToken, signAuthToken } = require('../middleware/auth');
+const { verifyToken, signAuthToken, JWT_SECRET } = require('../middleware/auth');
 const { sanitizeUser, updateUserStreak, checkAndAwardBadges, createNotification } = require('../utils/gamification');
+const { deleteUserCascade } = require('../utils/userCleanup');
+
+function safeKeyMatch(provided, expected) {
+  if (!provided || !expected) return false;
+  const a = crypto.createHash('sha256').update(String(provided)).digest();
+  const b = crypto.createHash('sha256').update(String(expected)).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
@@ -77,6 +85,13 @@ router.post('/login', async (req, res) => {
     if (!userRow || !verifyPassword(password, userRow.passwordHash)) {
       return res.status(401).json({ success: false, error: 'Invalid email or password.' });
     }
+    if (userRow.status === 'suspended') {
+      const reason = userRow.suspendedReason ? ` (${userRow.suspendedReason})` : '';
+      return res.status(403).json({
+        success: false,
+        error: `Account suspended by administrator${reason}.`,
+      });
+    }
 
     await updateUserStreak(userRow.id);
     const io = req.app.get('io');
@@ -96,24 +111,79 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// POST /api/auth/demo — quick sign-in as seeded builder
-router.post('/demo', async (req, res) => {
+// GET /api/auth/admin-status — indicates whether initial admin account setup is still open
+router.get('/admin-status', async (req, res) => {
   try {
-    const userRow = (await store.users.findById('user_001')) || (await store.users.find({}, { limit: 1 }))[0];
-    if (!userRow) {
-      return res.status(404).json({ success: false, error: 'No demo account available.' });
+    const adminCount = await store.users.count({ role: 'admin' });
+    res.status(200).json({ success: true, needsAdminSetup: adminCount === 0 });
+  } catch (error) {
+    console.error('Admin status error:', error);
+    res.status(500).json({ success: false, error: 'Server error' });
+  }
+});
+
+// POST /api/auth/admin-setup — one-time creation/promotion of the first admin account
+router.post('/admin-setup', async (req, res) => {
+  try {
+    const existingAdminCount = await store.users.count({ role: 'admin' });
+    if (existingAdminCount > 0) {
+      return res.status(403).json({
+        success: false,
+        error: 'An admin account already exists. Sign in via /auth or contact an existing admin.',
+      });
     }
-    await updateUserStreak(userRow.id);
-    const freshUser = await store.users.findById(userRow.id);
-    const token = signAuthToken(freshUser);
-    res.status(200).json({
+
+    const { name, email, password, setupKey } = req.body;
+    const expectedKey = process.env.ADMIN_SETUP_KEY || JWT_SECRET;
+    if (!safeKeyMatch(setupKey, expectedKey)) {
+      return res.status(403).json({ success: false, error: 'Invalid setup key.' });
+    }
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      return res.status(400).json({ success: false, error: 'A valid email address is required.' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    let adminUser = await store.users.findOne({ email: normalizedEmail });
+    if (adminUser) {
+      await store.users.updateById(adminUser.id, {
+        name: (name && name.trim()) || adminUser.name,
+        passwordHash: hashPassword(password),
+        role: 'admin',
+        status: 'active',
+        onboardingCompleted: true,
+      });
+      adminUser = await store.users.findById(adminUser.id);
+    } else {
+      adminUser = await store.users.insert({
+        email: normalizedEmail,
+        passwordHash: hashPassword(password),
+        name: (name && name.trim()) || 'SquadUp Admin',
+        university: 'SquadUp Administration',
+        bio: 'Platform Administrator',
+        xp: 1000,
+        weeklyXP: 0,
+        level: 5,
+        streak: 1,
+        lastActiveDate: new Date().toISOString().split('T')[0],
+        badges: [],
+        onboardingCompleted: true,
+        role: 'admin',
+        status: 'active',
+      });
+    }
+
+    const token = signAuthToken(adminUser);
+    res.status(201).json({
       success: true,
       token,
-      user: await sanitizeUser(freshUser),
+      user: await sanitizeUser(adminUser),
     });
   } catch (error) {
-    console.error('Demo auth error:', error);
-    res.status(500).json({ success: false, error: 'Demo login failed.' });
+    console.error('Admin setup error:', error);
+    res.status(500).json({ success: false, error: 'Unable to complete admin setup.' });
   }
 });
 
@@ -142,6 +212,9 @@ router.post('/firebase', verifyToken, async (req, res) => {
     }
     if (!userRow) {
       return res.status(401).json({ success: false, error: 'Unable to authenticate Firebase session.' });
+    }
+    if (userRow.status === 'suspended') {
+      return res.status(403).json({ success: false, error: 'Account suspended by administrator.' });
     }
     const token = signAuthToken(userRow);
     res.status(200).json({ success: true, token, user: await sanitizeUser(userRow) });
@@ -212,19 +285,7 @@ router.put('/password', verifyToken, async (req, res) => {
 // DELETE /api/auth/account
 router.delete('/account', verifyToken, async (req, res) => {
   try {
-    const userId = req.user.id;
-    // Remove user from squads
-    const squads = await store.squads.find({});
-    for (const sq of squads) {
-      if ((sq.members || []).some(m => m.userId === userId)) {
-        await store.squads.updateById(sq.id, {
-          members: sq.members.filter(m => m.userId !== userId),
-        });
-      }
-    }
-    await store.notifications.deleteMany({ userId });
-    await store.scheduleEvents.deleteMany({ userId });
-    await store.users.deleteById(userId);
+    await deleteUserCascade(req.user.id);
     res.status(200).json({ success: true, message: 'Account deleted.' });
   } catch (error) {
     console.error('Delete account error:', error);

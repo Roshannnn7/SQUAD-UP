@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import { Skeleton } from '../components/ui/index';
-import { Bell, CheckCheck, Trash2, Users, Zap, MessageSquare, Calendar, Trophy, Menu } from 'lucide-react';
+import { Bell, CheckCheck, Trash2, Users, Zap, MessageSquare, Calendar, Trophy, Menu, Megaphone, AlertTriangle } from 'lucide-react';
 import { communityService } from '../services/communityService';
 import { useSocket } from '../context/SocketContext';
 import { useToast } from '../components/ui/Toast';
@@ -16,6 +16,8 @@ const ICON_MAP = {
   message: MessageSquare,
   forum: MessageSquare,
   hackathon: Trophy,
+  announcement: Megaphone,
+  warning: AlertTriangle,
 };
 
 const TYPE_COLORS = {
@@ -26,6 +28,8 @@ const TYPE_COLORS = {
   message: '#A78BFA',
   forum: '#60A5FA',
   hackathon: '#F43F5E',
+  announcement: 'var(--primary)',
+  warning: 'var(--warning)',
 };
 
 export default function Notifications() {
@@ -39,7 +43,7 @@ export default function Notifications() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const FILTERS = ['All', 'Unread', 'Squad', 'Mentor', 'XP & Badges'];
+  const FILTERS = ['All', 'Unread', 'Announcements', 'Squad', 'Mentor', 'XP & Badges'];
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -95,6 +99,7 @@ export default function Notifications() {
   const filtered = notifications.filter(n => {
     if (activeFilter === 'All') return true;
     if (activeFilter === 'Unread') return !n.read;
+    if (activeFilter === 'Announcements') return n.type === 'announcement' || n.type === 'warning';
     if (activeFilter === 'Squad') return n.type === 'squad';
     if (activeFilter === 'Mentor') return n.type === 'mentor';
     if (activeFilter === 'XP & Badges') return n.type === 'xp' || n.type === 'badge';

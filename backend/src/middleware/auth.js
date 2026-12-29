@@ -91,6 +91,15 @@ const verifyToken = async (req, res, next) => {
     return res.status(401).json({ success: false, error: 'Session expired or invalid. Please log in again.' });
   }
 
+  const activeUser = resolved.firebaseDecoded ? resolved.user : resolved;
+  if (activeUser?.status === 'suspended') {
+    const reason = activeUser.suspendedReason ? ` (${activeUser.suspendedReason})` : '';
+    return res.status(403).json({
+      success: false,
+      error: `Account suspended by administrator${reason}.`,
+    });
+  }
+
   if (resolved.firebaseDecoded) {
     req.firebaseUser = resolved.firebaseDecoded;
     req.user = resolved.user || null;
@@ -113,10 +122,18 @@ const optionalAuth = async (req, res, next) => {
   next();
 };
 
+const requireAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'Administrator access required.' });
+  }
+  next();
+};
+
 module.exports = {
   JWT_SECRET,
   signAuthToken,
   resolveUserFromToken,
   verifyToken,
   optionalAuth,
+  requireAdmin,
 };

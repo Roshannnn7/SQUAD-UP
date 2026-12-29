@@ -109,6 +109,8 @@ async function sanitizeUser(userDoc) {
     appearancePrefs: { ...defaultAppearancePrefs, ...(userDoc.appearancePrefs || {}) },
     onboardingCompleted: Boolean(userDoc.onboardingCompleted),
     role: userDoc.role || 'student',
+    status: userDoc.status || 'active',
+    suspendedReason: userDoc.suspendedReason || '',
     createdAt: userDoc.createdAt,
   };
 }

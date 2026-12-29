@@ -30,6 +30,8 @@ const UserSchema = new mongoose.Schema({
   appearancePrefs: { type: mongoose.Schema.Types.Mixed, default: {} },
   onboardingCompleted: { type: Boolean, default: false },
   role: { type: String, enum: ['student', 'mentor', 'admin'], default: 'student' },
+  status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+  suspendedReason: { type: String, default: '' },
   resetToken: { type: String, default: null },
   resetTokenExpires: { type: Number, default: null },
   createdAt: { type: String, default: () => new Date().toISOString() },

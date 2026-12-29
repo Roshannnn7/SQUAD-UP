@@ -16,7 +16,10 @@ function setupSocketHandlers(io) {
       if (!token) return next();
       const resolved = await resolveUserFromToken(token);
       if (resolved) {
-        socket.user = resolved.firebaseDecoded ? resolved.user : resolved;
+        const candidate = resolved.firebaseDecoded ? resolved.user : resolved;
+        if (candidate && candidate.status !== 'suspended') {
+          socket.user = candidate;
+        }
       }
     } catch {
       // Ignore invalid token on passive socket handshake

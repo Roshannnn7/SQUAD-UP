@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Home, Users, FolderOpen, Brain, Trophy, MessageCircle,
   Calendar, BookOpen, Settings, LogOut, ChevronLeft, ChevronRight,
-  Sun, Moon, Bell, Swords, BarChart2, MessageSquare, UserCircle, Compass
+  Sun, Moon, Bell, Swords, BarChart2, MessageSquare, UserCircle, Compass, ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -52,6 +52,12 @@ export default function Sidebar({ isOpen, onToggle, isMobile = false }) {
         { path: '/profile', icon: UserCircle, label: 'Profile' },
       ],
     },
+    ...(user?.role === 'admin' ? [{
+      label: 'Administration',
+      items: [
+        { path: '/admin', icon: ShieldCheck, label: 'Admin Console' },
+      ],
+    }] : []),
   ];
 
   const handleLogout = () => {

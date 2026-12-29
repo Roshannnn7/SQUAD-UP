@@ -68,7 +68,7 @@ function AuthIllustration() {
 export default function Auth() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, loginDemo, register, forgotPassword } = useAuth();
+  const { login, register, forgotPassword } = useAuth();
   const toast = useToast();
 
   const initialMode = location.state?.mode || 'login';
@@ -114,23 +114,14 @@ export default function Auth() {
       } else if (mode === 'login') {
         const res = await login(email.trim(), password);
         toast(`Welcome back, ${res.user?.name?.split(' ')[0] || 'Builder'}!`, 'success');
-        navigate(res.user?.onboardingCompleted ? '/dashboard' : '/onboarding');
+        if (res.user?.role === 'admin') {
+          navigate('/admin');
+        } else {
+          navigate(res.user?.onboardingCompleted ? '/dashboard' : '/onboarding');
+        }
       }
     } catch (err) {
       toast(err.message || 'Authentication failed.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setLoading(true);
-    try {
-      const res = await loginDemo();
-      toast(`Signed in as ${res.user?.name}!`, 'success');
-      navigate('/dashboard');
-    } catch (err) {
-      toast(err.message || 'Could not sign into demo account.', 'error');
     } finally {
       setLoading(false);
     }
@@ -216,23 +207,6 @@ export default function Auth() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: 24, fontSize: '0.95rem' }}>
                 {mode === 'register' ? 'Join students and builders collaborating on real projects.' : 'Log in to continue building with your squad.'}
               </p>
-
-              {/* Quick Demo Account Button */}
-              <button
-                type="button"
-                className="btn btn-outline"
-                style={{ width: '100%', justifyContent: 'center', gap: 8, fontWeight: 500, marginBottom: 20 }}
-                onClick={handleDemoLogin}
-                disabled={loading}
-              >
-                Continue as Demo Member (Arjun)
-              </button>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>or continue with your email</span>
-                <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
-              </div>
 
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 {mode === 'register' && (
@@ -324,10 +298,7 @@ export default function Auth() {
                 )}
 
                 {mode === 'login' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: -4 }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      Demo login: arjun@iit.ac.in / SquadUp@2026
-                    </span>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: -4 }}>
                     <button type="button" onClick={() => setMode('forgot')} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500 }}>
                       Forgot Password?
                     </button>

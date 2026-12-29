@@ -4,7 +4,8 @@ import Sidebar from '../components/layout/Sidebar';
 import Avatar from '../components/ui/Avatar';
 import Modal from '../components/ui/Modal';
 import { Skeleton } from '../components/ui/index';
-import { Search, MessageCircle, UserPlus, Menu } from 'lucide-react';
+import { Search, MessageCircle, UserPlus, Menu, Flag } from 'lucide-react';
+import ReportModal from '../components/ui/ReportModal';
 import { userService } from '../services/userService';
 import { squadService } from '../services/squadService';
 import { messageService } from '../services/messageService';
@@ -22,6 +23,7 @@ export default function Community() {
   const [loading, setLoading] = useState(true);
   const [inviteTarget, setInviteTarget] = useState(null);
   const [inviting, setInviting] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
 
   const { user } = useAuth();
   const { onlineUserIds } = useSocket();
@@ -227,6 +229,20 @@ export default function Community() {
                             <UserPlus size={14} />
                           </button>
                         )}
+                        <button
+                          onClick={() => setReportTarget({
+                            targetType: 'user',
+                            targetId: member.id,
+                            targetLabel: member.name,
+                            reportedUserId: member.id,
+                          })}
+                          className="btn btn-ghost btn-sm"
+                          title="Report user"
+                          aria-label={`Report ${member.name}`}
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          <Flag size={13} />
+                        </button>
                       </>
                     )}
                   </div>
@@ -264,6 +280,12 @@ export default function Community() {
             ))}
           </div>
         </Modal>
+
+        <ReportModal
+          isOpen={Boolean(reportTarget)}
+          onClose={() => setReportTarget(null)}
+          target={reportTarget}
+        />
       </main>
 
       <style>{`

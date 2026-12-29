@@ -27,10 +27,9 @@ npm run dev
 ```
 The frontend runs at `http://localhost:5173` (proxying `/api` and `/socket.io` to `http://localhost:5000`).
 
-### Demo Credentials
-- **Email**: `arjun@iit.ac.in`
-- **Password**: `SquadUp@2026`
-- Or click **"Quick Explore as Demo Member (Arjun)"** on `/auth`, or register a brand-new account!
+### Admin Control Center
+- Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` (or Render Environment Variables) to auto-provision an admin account on startup, **or** visit `/admin-setup` once with your `JWT_SECRET` / `ADMIN_SETUP_KEY` when no admin exists yet.
+- Sign in at `/auth` and open `/admin` from the sidebar to manage users, review moderation reports, broadcast notifications, and manage hackathons, squads, mentors, and forum threads.
 
 ## Deployment (Vercel + Render + MongoDB Atlas)
 

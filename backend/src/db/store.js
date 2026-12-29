@@ -24,6 +24,8 @@ const Repo = require('../models/Repo');
 const HackathonSubmission = require('../models/HackathonSubmission');
 const SquadRequest = require('../models/SquadRequest');
 const Standup = require('../models/Standup');
+const Report = require('../models/Report');
+const AuditLog = require('../models/AuditLog');
 
 const dataDir = path.join(__dirname, '../../data');
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -325,6 +327,8 @@ const store = {
   hackathonSubmissions: new Repository('hackathon_submissions', HackathonSubmission, 'subm'),
   squadRequests: new Repository('squad_requests', SquadRequest, 'sqreq'),
   standups: new Repository('standups', Standup, 'stand'),
+  reports: new Repository('reports', Report, 'rep'),
+  auditLogs: new Repository('audit_logs', AuditLog, 'audit'),
 };
 
 module.exports = store;

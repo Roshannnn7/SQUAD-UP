@@ -9,8 +9,9 @@ import {
   Star, Trophy, Users, FolderOpen, Zap, Menu,
   MessageCircle, UserPlus, Code2, CheckCircle, FolderPlus,
   Check, Users2, BookOpen, Search, MessageSquare, Code,
-  Briefcase, Crown, Shield, Award, Medal
+  Briefcase, Crown, Shield, Award, Medal, Flag
 } from 'lucide-react';
+import ReportModal from '../components/ui/ReportModal';
 import { userService } from '../services/userService';
 import { squadService } from '../services/squadService';
 import { messageService } from '../services/messageService';
@@ -41,6 +42,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [mySquads, setMySquads] = useState([]);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const loadProfile = useCallback(async () => {
     if (!targetId) return;
@@ -162,6 +164,9 @@ export default function Profile() {
                       </button>
                       <button onClick={openInvite} className="btn btn-outline" style={{ borderRadius: 'var(--radius-md)' }}>
                         <UserPlus size={16} /> Invite to Squad
+                      </button>
+                      <button onClick={() => setReportOpen(true)} className="btn btn-ghost" style={{ borderRadius: 'var(--radius-md)', color: 'var(--text-muted)' }}>
+                        <Flag size={15} /> Report
                       </button>
                     </>
                   )}
@@ -322,6 +327,17 @@ export default function Profile() {
             ))}
           </div>
         </Modal>
+
+        <ReportModal
+          isOpen={reportOpen}
+          onClose={() => setReportOpen(false)}
+          target={profile ? {
+            targetType: 'user',
+            targetId: profile.id,
+            targetLabel: profile.name,
+            reportedUserId: profile.id,
+          } : null}
+        />
       </main>
 
       <style>{`

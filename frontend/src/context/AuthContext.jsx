@@ -52,15 +52,6 @@ export function AuthProvider({ children }) {
     return res;
   };
 
-  const loginDemo = async () => {
-    const res = await api.post('/auth/demo');
-    localStorage.setItem('squadup_token', res.token);
-    setUser(res.user);
-    setIsAuthenticated(true);
-    applyUserAppearance(res.user);
-    return res;
-  };
-
   const register = async (name, email, password) => {
     const res = await api.post('/auth/register', { name, email, password });
     localStorage.setItem('squadup_token', res.token);
@@ -107,7 +98,6 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated,
         login,
-        loginDemo,
         register,
         forgotPassword,
         updatePassword,

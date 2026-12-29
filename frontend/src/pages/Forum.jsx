@@ -8,8 +8,9 @@ import { Skeleton } from '../components/ui/index';
 import {
   Search, MessageSquare, ThumbsUp, Eye, Flame, Pin, Plus,
   Clock, Menu, Code, FolderOpen, Briefcase, Users, BookOpen,
-  Trophy, Globe, PenTool, CheckCircle, Trash2, Send
+  Trophy, Globe, PenTool, CheckCircle, Trash2, Send, Flag
 } from 'lucide-react';
+import ReportModal from '../components/ui/ReportModal';
 import { forumService } from '../services/forumService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/Toast';
@@ -122,6 +123,7 @@ export default function Forum() {
   const [activeThread, setActiveThread] = useState(null);
   const [replyBody, setReplyBody] = useState('');
   const [replying, setReplying] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
 
   const { user, refreshUser } = useAuth();
   const toast = useToast();
@@ -464,9 +466,23 @@ export default function Forum() {
                   <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '1.35rem', color: 'var(--text-primary)', marginBottom: 10 }}>
                     {activeThread.title}
                   </h2>
-                  {activeThread.author?.id === user?.id && (
+                  {activeThread.author?.id === user?.id ? (
                     <button onClick={() => handleDeleteThread(activeThread.id)} className="btn btn-ghost btn-sm" style={{ color: 'var(--accent)' }}>
                       <Trash2 size={14} />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setReportTarget({
+                        targetType: 'forum_thread',
+                        targetId: activeThread.id,
+                        targetLabel: activeThread.title,
+                        reportedUserId: activeThread.author?.id || '',
+                      })}
+                      className="btn btn-ghost btn-sm"
+                      style={{ color: 'var(--text-muted)' }}
+                      title="Report thread"
+                    >
+                      <Flag size={14} />
                     </button>
                   )}
                 </div>
@@ -564,6 +580,12 @@ export default function Forum() {
             </div>
           )}
         </Modal>
+
+        <ReportModal
+          isOpen={Boolean(reportTarget)}
+          onClose={() => setReportTarget(null)}
+          target={reportTarget}
+        />
       </main>
 
       <style>{`

@@ -716,8 +716,56 @@ async function seedIfEmpty() {
   console.log('✅ SquadUp community seed data ready.');
 }
 
+/**
+ * Ensures an admin account configured via ADMIN_EMAIL / ADMIN_PASSWORD exists and has role='admin'.
+ */
+async function ensureAdminAccount() {
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!adminEmail) return null;
+
+  const adminPassword = process.env.ADMIN_PASSWORD || '';
+  const adminName = (process.env.ADMIN_NAME || 'SquadUp Admin').trim();
+  const forceReset = process.env.ADMIN_RESET_PASSWORD === 'true';
+
+  const existing = await store.users.findOne({ email: adminEmail });
+  if (existing) {
+    const patch = { role: 'admin', status: 'active', onboardingCompleted: true };
+    if (adminPassword && (!existing.passwordHash || forceReset)) {
+      patch.passwordHash = hashPassword(adminPassword);
+    }
+    await store.users.updateById(existing.id, patch);
+    console.log(`🛡️ Admin account ready: ${adminEmail}`);
+    return store.users.findById(existing.id);
+  }
+
+  if (!adminPassword || adminPassword.length < 8) {
+    console.warn('⚠️ ADMIN_EMAIL is set but ADMIN_PASSWORD (min 8 chars) is missing; skipping admin creation.');
+    return null;
+  }
+
+  const created = await store.users.insert({
+    email: adminEmail,
+    passwordHash: hashPassword(adminPassword),
+    name: adminName,
+    university: 'SquadUp Administration',
+    bio: 'Platform Administrator',
+    xp: 1000,
+    weeklyXP: 0,
+    level: 5,
+    streak: 1,
+    lastActiveDate: new Date().toISOString().split('T')[0],
+    badges: [],
+    onboardingCompleted: true,
+    role: 'admin',
+    status: 'active',
+  });
+  console.log(`🛡️ Admin account created: ${adminEmail}`);
+  return created;
+}
+
 module.exports = {
   hashPassword,
   verifyPassword,
   seedIfEmpty,
+  ensureAdminAccount,
 };

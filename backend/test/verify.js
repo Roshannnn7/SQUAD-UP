@@ -35,7 +35,9 @@ async function runTests() {
   app.use('/api/mentors', require('../src/routes/mentors'));
   app.use('/api/forum', require('../src/routes/forum'));
   app.use('/api/messages', require('../src/routes/messages'));
+  app.use('/api/admin', require('../src/routes/admin'));
   app.use('/api', require('../src/routes/community'));
+  app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API endpoint not found.' }));
 
   await seedIfEmpty();
 
@@ -333,7 +335,73 @@ async function runTests() {
     assert.strictEqual(upvoteRes.status, 200);
     assert.strictEqual(upvoteRes.json.data.upvotes, 2);
 
-    console.log('✅ ALL_INTEGRATION_TESTS_PASSED (14/14 flows verified)');
+    // 15. Demo login removed + Admin setup, user reporting, broadcast notifications, and user deletion
+    const demoAttempt = await req('POST', '/auth/demo');
+    assert.strictEqual(demoAttempt.status, 404, 'Demo login endpoint must be removed');
+
+    const nonAdminDenied = await req('GET', '/admin/overview', null, token);
+    assert.strictEqual(nonAdminDenied.status, 403, 'Non-admin must not access admin overview');
+
+    const adminStatus = await req('GET', '/auth/admin-status');
+    assert.strictEqual(adminStatus.status, 200);
+    assert.strictEqual(adminStatus.json.needsAdminSetup, true);
+
+    const adminSetup = await req('POST', '/auth/admin-setup', {
+      name: 'Platform Admin',
+      email: 'admin@squadup.dev',
+      password: 'AdminPassword123!',
+      setupKey: process.env.JWT_SECRET,
+    });
+    assert.strictEqual(adminSetup.status, 201);
+    assert.strictEqual(adminSetup.json.user.role, 'admin');
+    const adminToken = adminSetup.json.token;
+
+    const secondAdminSetup = await req('POST', '/auth/admin-setup', {
+      name: 'Another Admin',
+      email: 'admin2@squadup.dev',
+      password: 'AdminPassword123!',
+      setupKey: process.env.JWT_SECRET,
+    });
+    assert.strictEqual(secondAdminSetup.status, 403, 'Second admin-setup attempt must be blocked');
+
+    const badTarget = await req('POST', '/auth/register', {
+      name: 'Spam Account',
+      email: 'spammer@test.dev',
+      password: 'Password123!',
+    });
+    const badUserId = badTarget.json.user.id;
+
+    const reportCreate = await req('POST', '/reports', {
+      targetType: 'user',
+      targetId: badUserId,
+      reason: 'spam',
+      details: 'Posting repeated spam messages.',
+    }, token);
+    assert.strictEqual(reportCreate.status, 201);
+
+    const adminReports = await req('GET', '/admin/reports?status=open', null, adminToken);
+    assert.strictEqual(adminReports.status, 200);
+    assert(adminReports.json.data.some(r => r.targetId === badUserId));
+
+    const broadcastRes = await req('POST', '/admin/notifications/broadcast', {
+      audience: 'all',
+      type: 'announcement',
+      title: 'Scheduled Maintenance',
+      description: 'Everything runs smoothly.',
+    }, adminToken);
+    assert.strictEqual(broadcastRes.status, 201);
+    assert(broadcastRes.json.sentCount >= 2);
+
+    const userNotifsAfterBroadcast = await req('GET', '/notifications', null, token);
+    assert(userNotifsAfterBroadcast.json.data.some(n => n.title === 'Scheduled Maintenance'));
+
+    const delBadUser = await req('DELETE', `/admin/users/${badUserId}`, null, adminToken);
+    assert.strictEqual(delBadUser.status, 200);
+
+    const adminUsersAfter = await req('GET', '/admin/users', null, adminToken);
+    assert(!adminUsersAfter.json.data.some(u => u.id === badUserId), 'Deleted user must not remain');
+
+    console.log('✅ ALL_INTEGRATION_TESTS_PASSED (15/15 flows verified)');
   } finally {
     server.closeAllConnections?.();
     server.close();
