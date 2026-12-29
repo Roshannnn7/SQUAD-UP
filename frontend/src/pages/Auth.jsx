@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Eye, EyeOff, Mail, Lock, User, Zap, ArrowLeft, CheckCircle, Send,
+  Eye, EyeOff, Mail, Lock, User, ArrowLeft, CheckCircle, Send,
   FolderOpen, Brain, Trophy
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/Toast';
+import SquadUpLogo from '../components/ui/SquadUpLogo';
 
 function getPasswordStrength(password) {
   let score = 0;
@@ -163,18 +164,8 @@ export default function Auth() {
           <ArrowLeft size={16} /> Back to home
         </Link>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 36 }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 12,
-            background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 0 16px rgba(108,99,255,0.4)',
-          }}>
-            <Zap size={20} color="#fff" fill="#fff" />
-          </div>
-          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '1.4rem', color: 'var(--text-primary)' }}>
-            Squad<span style={{ color: 'var(--primary)' }}>Up</span>
-          </span>
+        <div style={{ marginBottom: 32 }}>
+          <SquadUpLogo size="lg" />
         </div>
 
         <AnimatePresence mode="wait">

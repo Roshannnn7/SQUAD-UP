@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui/Toast';
 import { SocketProvider } from './context/SocketContext';
 import { Zap, Home } from 'lucide-react';
 import { lazy, Suspense } from 'react';
+import SquadUpLogo from './components/ui/SquadUpLogo';
 
 // Pages
 import Landing from './pages/Landing';
@@ -36,12 +37,7 @@ const PageLoader = () => (
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     minHeight: '100vh', background: 'var(--bg-primary)', flexDirection: 'column', gap: 12
   }}>
-    <div style={{
-      width: 36, height: 36, borderRadius: 8,
-      background: 'var(--text-primary)',
-      color: 'var(--bg-primary)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}><Zap size={16} fill="currentColor" /></div>
+    <SquadUpLogo size="lg" showWordmark={false} />
     <p style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-body)', fontSize: '0.88rem', fontWeight: 500 }}>Loading workspace...</p>
   </div>
 );

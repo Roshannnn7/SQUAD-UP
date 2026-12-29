@@ -3,12 +3,13 @@ import { motion } from 'framer-motion';
 import {
   Home, Users, FolderOpen, Brain, Trophy, MessageCircle,
   Calendar, BookOpen, Settings, LogOut, ChevronLeft, ChevronRight,
-  Zap, Sun, Moon, Bell, Swords, BarChart2, MessageSquare, UserCircle, Compass
+  Sun, Moon, Bell, Swords, BarChart2, MessageSquare, UserCircle, Compass
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSocket } from '../../context/SocketContext';
 import Avatar from '../ui/Avatar';
+import SquadUpLogo from '../ui/SquadUpLogo';
 import { ProgressBar } from '../ui/index';
 
 export default function Sidebar({ isOpen, onToggle, isMobile = false }) {
@@ -82,21 +83,8 @@ export default function Sidebar({ isOpen, onToggle, isMobile = false }) {
           justifyContent: collapsed && !isMobile ? 'center' : 'space-between',
           gap: 8,
         }}>
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', overflow: 'hidden' }}>
-            <div style={{
-              width: 26, height: 26, borderRadius: 6,
-              background: 'var(--text-primary)',
-              color: 'var(--bg-primary)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0,
-            }}>
-              <Zap size={13} fill="currentColor" />
-            </div>
-            {(!collapsed || isMobile) && (
-              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: '0.98rem', letterSpacing: '-0.02em', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-                SquadUp
-              </span>
-            )}
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', overflow: 'hidden' }}>
+            <SquadUpLogo size="sm" showWordmark={!collapsed || isMobile} />
           </Link>
           {!isMobile && (
             <button

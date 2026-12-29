@@ -5,6 +5,7 @@ import {
   ArrowRight, Star, ChevronLeft, ChevronRight, GitBranch, Share2, AtSign, Code2
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
+import SquadUpLogo from '../components/ui/SquadUpLogo';
 import { mockSquads, mockMentors, mockTestimonials } from '../data/mockData';
 import { communityService } from '../services/communityService';
 import { useToast } from '../components/ui/Toast';
@@ -484,17 +485,8 @@ export default function Landing() {
         <div className="container" style={{ maxWidth: 1120 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 36, marginBottom: 40 }}>
             <div style={{ gridColumn: 'span 1' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                <div style={{
-                  width: 26, height: 26, borderRadius: 6,
-                  background: 'var(--text-primary)', color: 'var(--bg-primary)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Zap size={13} fill="currentColor" />
-                </div>
-                <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                  SquadUp
-                </span>
+              <div style={{ marginBottom: 12 }}>
+                <SquadUpLogo size="sm" />
               </div>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', lineHeight: 1.6, marginBottom: 16 }}>
                 Structured team formation, project boards, and mentorship for student developers.

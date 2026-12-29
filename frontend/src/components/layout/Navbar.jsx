@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Sun, Moon, Zap } from 'lucide-react';
+import { Menu, X, Sun, Moon } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../ui/Avatar';
+import SquadUpLogo from '../ui/SquadUpLogo';
 
 const navLinks = [
   { label: 'Features', href: '/#features' },
@@ -30,25 +31,8 @@ export default function Navbar() {
     <nav className={`navbar ${scrolled ? 'scrolled' : ''}`}>
       <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
         {/* Logo */}
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <div style={{
-            width: 30, height: 30,
-            borderRadius: 7,
-            background: 'var(--text-primary)',
-            color: 'var(--bg-primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Zap size={15} fill="currentColor" />
-          </div>
-          <span style={{
-            fontFamily: 'var(--font-heading)',
-            fontWeight: 600,
-            fontSize: '1.05rem',
-            letterSpacing: '-0.02em',
-            color: 'var(--text-primary)',
-          }}>
-            SquadUp
-          </span>
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+          <SquadUpLogo size="md" />
         </Link>
 
         {/* Desktop Nav */}
