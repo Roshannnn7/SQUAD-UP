@@ -12,7 +12,7 @@ import { useToast } from '../components/ui/Toast';
 export default function AdminSetup() {
   const [checking, setChecking] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [name, setName] = useState('Roshan Rathod');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [setupKey, setSetupKey] = useState('');
@@ -99,7 +99,7 @@ export default function AdminSetup() {
                 <label className="form-label">Admin Name</label>
                 <div style={{ position: 'relative' }}>
                   <User size={15} color="var(--text-muted)" style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)' }} />
-                  <input className="input" style={{ paddingLeft: 38 }} value={name} onChange={e => setName(e.target.value)} required />
+                  <input className="input" style={{ paddingLeft: 38 }} placeholder="Admin full name" value={name} onChange={e => setName(e.target.value)} required />
                 </div>
               </div>
 

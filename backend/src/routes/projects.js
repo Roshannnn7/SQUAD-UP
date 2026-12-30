@@ -1,10 +1,11 @@
+const fs = require('fs');
 const express = require('express');
 const crypto = require('crypto');
 const router = express.Router();
 const store = require('../db/store');
 const { verifyToken, optionalAuth } = require('../middleware/auth');
 const { awardXP, logActivity } = require('../utils/gamification');
-const { ensureRepoForProject } = require('../utils/gitEngine');
+const { ensureRepoForProject, getBareRepoPath } = require('../utils/gitEngine');
 const repoRoutes = require('./repos');
 
 router.use('/:projectId/repo', repoRoutes);
@@ -385,6 +386,60 @@ router.delete('/:id/tasks/:taskId', verifyToken, async (req, res) => {
     res.status(200).json({ success: true, data: formatProject(updated, squad, new Map(users.map(u => [u.id, u]))) });
   } catch (error) {
     console.error('Delete task error:', error);
+    res.status(500).json({ success: false, error: 'Server error' });
+  }
+});
+
+// PUT /api/projects/:id — update project name, description, deadline, or status
+router.put('/:id', verifyToken, async (req, res) => {
+  try {
+    const project = await store.projects.findById(req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found' });
+
+    const squad = await store.squads.findById(project.squadId);
+    const isSquadMember = (squad?.members || []).some(m => m.userId === req.user.id);
+    if (!isSquadMember && project.createdBy !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Only squad members can edit project settings.' });
+    }
+
+    const { name, description, deadline, status } = req.body;
+    const patch = {};
+    if (name !== undefined && String(name).trim()) patch.name = String(name).trim();
+    if (description !== undefined) patch.description = String(description).trim();
+    if (deadline !== undefined) patch.deadline = String(deadline || '');
+    if (status !== undefined && ['active', 'completed', 'archived'].includes(status)) patch.status = status;
+
+    const updated = await store.projects.updateById(project.id, patch);
+    emitProjectUpdated(req, updated);
+    const users = await store.users.find({});
+    res.status(200).json({ success: true, data: formatProject(updated, squad, new Map(users.map(u => [u.id, u]))) });
+  } catch (error) {
+    console.error('Update project error:', error);
+    res.status(500).json({ success: false, error: 'Server error' });
+  }
+});
+
+// DELETE /api/projects/:id — delete project and its built-in repository
+router.delete('/:id', verifyToken, async (req, res) => {
+  try {
+    const project = await store.projects.findById(req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found' });
+
+    const squad = await store.squads.findById(project.squadId);
+    const isLead = (squad?.members || []).some(m => m.userId === req.user.id && (m.role === 'admin' || m.role === 'co-admin'));
+    if (!isLead && project.createdBy !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Only the project creator or squad lead can delete this project.' });
+    }
+
+    await store.repos.deleteMany({ projectId: project.id });
+    const bareDir = getBareRepoPath(project.id);
+    if (fs.existsSync(bareDir)) {
+      fs.rmSync(bareDir, { recursive: true, force: true });
+    }
+    await store.projects.deleteById(project.id);
+    res.status(200).json({ success: true, message: 'Project deleted.' });
+  } catch (error) {
+    console.error('Delete project error:', error);
     res.status(500).json({ success: false, error: 'Server error' });
   }
 });

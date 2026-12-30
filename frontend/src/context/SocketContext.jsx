@@ -69,11 +69,9 @@ export function SocketProvider({ children }) {
       refreshCounts();
     });
 
-    s.on('user:xp_updated', (payload) => {
+    s.on('user:xp_updated', () => {
+      // XP toast notifications are surfaced once by the initiating action handler
       refreshUser();
-      if (payload?.xpEarned) {
-        toast(`+${payload.xpEarned} XP — ${payload.reason}`, 'success');
-      }
     });
 
     refreshCounts();

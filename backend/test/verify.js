@@ -401,7 +401,17 @@ async function runTests() {
     const adminUsersAfter = await req('GET', '/admin/users', null, adminToken);
     assert(!adminUsersAfter.json.data.some(u => u.id === badUserId), 'Deleted user must not remain');
 
-    console.log('✅ ALL_INTEGRATION_TESTS_PASSED (15/15 flows verified)');
+    // Update and delete a project cleanly
+    const projEdit = await req('PUT', `/projects/${projId}`, { status: 'completed', description: 'Verified E2E' }, token);
+    assert.strictEqual(projEdit.status, 200);
+    assert.strictEqual(projEdit.json.data.status, 'completed');
+
+    const projDel = await req('DELETE', `/projects/${projId}`, null, token);
+    assert.strictEqual(projDel.status, 200);
+    const projMissing = await req('GET', `/projects/${projId}`, null, token);
+    assert.strictEqual(projMissing.status, 404);
+
+    console.log('✅ ALL_INTEGRATION_TESTS_PASSED (16/16 flows verified)');
   } finally {
     server.closeAllConnections?.();
     server.close();

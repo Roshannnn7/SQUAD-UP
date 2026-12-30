@@ -22,7 +22,7 @@ function parseGitHubRepo(rawUrl) {
 }
 
 function serializeRepoSummary(repo, req) {
-  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
   const host = req.get('host');
   const gitBase = `${proto}://${host}/git/${repo.projectId}.git`;
 

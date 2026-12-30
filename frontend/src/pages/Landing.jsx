@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import SquadUpLogo from '../components/ui/SquadUpLogo';
+import Modal from '../components/ui/Modal';
 import { mockSquads, mockMentors, mockTestimonials } from '../data/mockData';
 import { communityService } from '../services/communityService';
 import { useToast } from '../components/ui/Toast';
@@ -44,9 +45,35 @@ const workflowSteps = [
 ];
 
 const footerLinks = {
-  Product: ['Features', 'Squads', 'Mentors', 'Projects', 'Hackathons'],
-  Resources: ['Documentation', 'Community', 'Guides', 'Changelog', 'Status'],
-  Company: ['About', 'Privacy', 'Terms', 'Contact'],
+  Product: [
+    { label: 'Features', href: '/#features' },
+    { label: 'Squads', to: '/squads' },
+    { label: 'Mentors', to: '/mentors' },
+    { label: 'Projects', to: '/projects' },
+    { label: 'Hackathons', to: '/hackathons' },
+  ],
+  Resources: [
+    { label: 'Library', to: '/resources' },
+    { label: 'Community', to: '/discover' },
+    { label: 'Forum', to: '/forum' },
+    { label: 'Achievements', to: '/achievements' },
+    { label: 'Status', modal: 'Status' },
+  ],
+  Company: [
+    { label: 'About', modal: 'About' },
+    { label: 'Privacy', modal: 'Privacy' },
+    { label: 'Terms', modal: 'Terms' },
+    { label: 'Contact', modal: 'Contact' },
+  ],
+};
+
+const INFO_MODAL_COPY = {
+  About: 'SquadUp helps student engineers form focused squads, run shared Kanban boards and Git repositories, and connect with mentors.',
+  Privacy: 'We store only account, squad, project, and notification records required to power collaboration. Update visibility anytime in Settings.',
+  Terms: 'Collaborate respectfully, avoid spam or abusive behavior, and credit teammates on shared repositories and hackathon submissions.',
+  Security: 'Passwords use per-user salted scrypt hashing and sessions are authenticated via signed JWTs. Report issues via Community or Profile flags.',
+  Contact: 'Need help or want to reach the team? Sign in and visit the Community Forum or send a direct message to an administrator.',
+  Status: 'API & Socket.IO services are active. Live platform statistics on this page reflect the connected database.',
 };
 
 function SquadCard({ squad }) {
@@ -185,6 +212,7 @@ export default function Landing() {
   const [liveStats, setLiveStats] = useState(null);
   const [subEmail, setSubEmail] = useState('');
   const [subLoading, setSubLoading] = useState(false);
+  const [infoModalKey, setInfoModalKey] = useState('');
   const toast = useToast();
 
   const visibleSquads = 3;
@@ -506,10 +534,17 @@ export default function Landing() {
                 </button>
               </form>
               <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-                {[Share2, GitBranch, Link2, AtSign].map((Icon, i) => (
-                  <a
-                    key={i}
-                    href="#"
+                {[
+                  { Icon: Share2, to: '/discover', label: 'Community' },
+                  { Icon: GitBranch, to: '/projects', label: 'Projects' },
+                  { Icon: Link2, to: '/squads', label: 'Squads' },
+                  { Icon: AtSign, to: '/forum', label: 'Forum' },
+                ].map(({ Icon, to, label }) => (
+                  <Link
+                    key={label}
+                    to={to}
+                    aria-label={label}
+                    title={label}
                     style={{
                       width: 32, height: 32, borderRadius: 'var(--radius-sm)',
                       background: 'transparent', border: '1px solid var(--border-color)',
@@ -518,7 +553,7 @@ export default function Landing() {
                     }}
                   >
                     <Icon size={14} />
-                  </a>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -527,11 +562,25 @@ export default function Landing() {
               <div key={title}>
                 <h4 style={{ fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: 14 }}>{title}</h4>
                 <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {links.map(link => (
-                    <li key={link}>
-                      <a href="#" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.84rem' }}>
-                        {link}
-                      </a>
+                  {links.map(item => (
+                    <li key={item.label}>
+                      {item.to ? (
+                        <Link to={item.to} style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.84rem' }}>
+                          {item.label}
+                        </Link>
+                      ) : item.href ? (
+                        <a href={item.href} style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.84rem' }}>
+                          {item.label}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setInfoModalKey(item.modal)}
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.84rem' }}
+                        >
+                          {item.label}
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -545,12 +594,35 @@ export default function Landing() {
             </p>
             <div style={{ display: 'flex', gap: 18 }}>
               {['Privacy', 'Terms', 'Security'].map(item => (
-                <a key={item} href="#" style={{ color: 'var(--text-muted)', fontSize: '0.8rem', textDecoration: 'none' }}>{item}</a>
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setInfoModalKey(item)}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.8rem' }}
+                >
+                  {item}
+                </button>
               ))}
             </div>
           </div>
         </div>
       </footer>
+
+      <Modal isOpen={Boolean(infoModalKey)} onClose={() => setInfoModalKey('')} title={`SquadUp · ${infoModalKey}`}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {INFO_MODAL_COPY[infoModalKey] || ''}
+          </p>
+          {infoModalKey === 'Status' && liveStats && (
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-tertiary)', fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--secondary)' }}>
+              Online · {liveStats.students} members · {liveStats.squads} squads · {liveStats.projects} projects
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setInfoModalKey('')}>Close</button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

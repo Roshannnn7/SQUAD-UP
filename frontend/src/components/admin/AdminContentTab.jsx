@@ -89,10 +89,22 @@ export default function AdminContentTab({
               <Plus size={15} color="var(--primary)" /> Publish New Hackathon
             </h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-              <input className="input" placeholder="Hackathon name *" value={hackName} onChange={e => setHackName(e.target.value)} required />
-              <input className="input" placeholder="Prize pool (e.g. $2,500)" value={hackPrize} onChange={e => setHackPrize(e.target.value)} />
-              <input type="date" className="input" value={hackStart} onChange={e => setHackStart(e.target.value)} required />
-              <input type="date" className="input" value={hackEnd} onChange={e => setHackEnd(e.target.value)} required />
+              <div>
+                <label className="form-label">Hackathon Name *</label>
+                <input className="input" placeholder="e.g. Global Buildathon" value={hackName} onChange={e => setHackName(e.target.value)} required />
+              </div>
+              <div>
+                <label className="form-label">Prize Pool</label>
+                <input className="input" placeholder="e.g. $2,500" value={hackPrize} onChange={e => setHackPrize(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Start Date *</label>
+                <input type="date" aria-label="Start Date" className="input" value={hackStart} onChange={e => setHackStart(e.target.value)} required />
+              </div>
+              <div>
+                <label className="form-label">End Date *</label>
+                <input type="date" aria-label="End Date" className="input" value={hackEnd} onChange={e => setHackEnd(e.target.value)} required />
+              </div>
             </div>
             <input className="input" placeholder="Tracks (comma-separated)" value={hackTracks} onChange={e => setHackTracks(e.target.value)} />
             <textarea className="input" rows={2} placeholder="Short description *" value={hackDesc} onChange={e => setHackDesc(e.target.value)} required />

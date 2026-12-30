@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import Avatar from '../components/ui/Avatar';
 import Modal from '../components/ui/Modal';
@@ -7,7 +7,7 @@ import { Skeleton } from '../components/ui/index';
 import {
   ArrowLeft, Search, Plus, MessageSquare, CheckSquare, Clock, Trash2, Menu,
   Send, Check, GitBranch, GitCommit, GitPullRequest, Code2, Terminal, Download,
-  FilePlus, Copy, RefreshCw, ExternalLink, GitMerge, FileCode
+  FilePlus, Copy, RefreshCw, ExternalLink, GitMerge, FileCode, Settings, Edit3
 } from 'lucide-react';
 import { projectService } from '../services/projectService';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +31,7 @@ const WORKSPACE_TABS = [
 
 export default function ProjectBoard() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
 
@@ -55,8 +56,15 @@ export default function ProjectBoard() {
   const [newLabels, setNewLabels] = useState('feature');
 
   const [selectedTask, setSelectedTask] = useState(null);
+  const [editingTask, setEditingTask] = useState(false);
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', description: '', priority: 'medium', assigneeId: '', dueDate: '', labels: '' });
   const [commentText, setCommentText] = useState('');
   const [newChecklistItem, setNewChecklistItem] = useState('');
+
+  const [showProjectSettings, setShowProjectSettings] = useState(false);
+  const [projectForm, setProjectForm] = useState({ name: '', description: '', deadline: '', status: 'active' });
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
+  const [confirmDeleteFilePath, setConfirmDeleteFilePath] = useState('');
 
   // Code & Git states
   const [activeBranch, setActiveBranch] = useState('main');
@@ -95,14 +103,25 @@ export default function ProjectBoard() {
   const { user, refreshUser } = useAuth();
   const { socket } = useSocket();
   const toast = useToast();
+  const activeBranchRef = useRef('main');
+  const repoReqSeqRef = useRef(0);
+
+  const selectBranchState = useCallback((branchName) => {
+    const next = branchName || 'main';
+    activeBranchRef.current = next;
+    setActiveBranch(next);
+  }, []);
 
   const loadRepo = useCallback(async (branchOverride) => {
+    const reqSeq = ++repoReqSeqRef.current;
+    const requestedBranch = branchOverride || activeBranchRef.current;
     try {
-      const r = await projectService.getRepo(id, branchOverride);
+      const r = await projectService.getRepo(id, requestedBranch);
+      if (reqSeq !== repoReqSeqRef.current) return;
       setRepo(r);
       setGithubInput(r.githubUrl || '');
       const br = branchOverride || r.activeBranch || r.defaultBranch || 'main';
-      setActiveBranch(br);
+      selectBranchState(br);
       if (r.files?.length > 0) {
         setSelectedFilePath(prev => {
           const target = prev && r.files.some(f => f.path === prev) ? prev : (r.files.find(f => f.path === 'README.md')?.path || r.files[0].path);
@@ -115,18 +134,20 @@ export default function ProjectBoard() {
     } catch {
       // Non-fatal fallback
     }
-  }, [id]);
+  }, [id, selectBranchState]);
 
   const loadProject = useCallback(async () => {
+    const reqSeq = ++repoReqSeqRef.current;
     try {
       const [projData, repoData] = await Promise.all([
         projectService.getById(id),
         projectService.getRepo(id),
       ]);
+      if (reqSeq !== repoReqSeqRef.current) return;
       setProject(projData);
       setRepo(repoData);
       setGithubInput(repoData.githubUrl || '');
-      setActiveBranch(repoData.activeBranch || repoData.defaultBranch || 'main');
+      selectBranchState(repoData.activeBranch || repoData.defaultBranch || 'main');
       if (repoData.files?.length > 0) {
         const first = repoData.files.find(f => f.path === 'README.md') || repoData.files[0];
         setSelectedFilePath(first.path);
@@ -137,7 +158,7 @@ export default function ProjectBoard() {
     } finally {
       setLoading(false);
     }
-  }, [id, toast]);
+  }, [id, toast, selectBranchState]);
 
   useEffect(() => {
     loadProject();
@@ -155,7 +176,7 @@ export default function ProjectBoard() {
     };
     const onRepoUpdated = (payload) => {
       if (payload?.projectId === id) {
-        loadRepo(activeBranch);
+        loadRepo(activeBranchRef.current);
         projectService.getById(id).then(setProject).catch(() => {});
       }
     };
@@ -167,10 +188,12 @@ export default function ProjectBoard() {
       socket.off('project:updated', onProjectUpdated);
       socket.off('repo:updated', onRepoUpdated);
     };
-  }, [socket, id, activeBranch, loadRepo]);
+  }, [socket, id, loadRepo]);
 
   const handleSelectBranch = async (branchName) => {
     setDirtyFiles({});
+    setCommitMessage('');
+    selectBranchState(branchName);
     await loadRepo(branchName);
   };
 
@@ -225,6 +248,7 @@ export default function ProjectBoard() {
         message: msg,
         files: entries,
       });
+      repoReqSeqRef.current += 1;
       setRepo(res.data);
       setDirtyFiles({});
       setCommitMessage('');
@@ -246,8 +270,12 @@ export default function ProjectBoard() {
         fromBranch: newBranchBase || activeBranch,
         taskId: linkBranchToTaskId || '',
       });
+      repoReqSeqRef.current += 1;
+      const createdBranch = res.activeBranch || newBranchName.trim();
       setRepo(res);
-      setActiveBranch(newBranchName.trim());
+      setDirtyFiles({});
+      setCommitMessage('');
+      selectBranchState(createdBranch);
       if (res.files?.length > 0) {
         const match = res.files.find(f => f.path === selectedFilePath) || res.files[0];
         setSelectedFilePath(match.path);
@@ -256,23 +284,25 @@ export default function ProjectBoard() {
       setShowNewBranchModal(false);
       setNewBranchName('');
       setLinkBranchToTaskId('');
-      await loadProject();
-      toast(`Switched to new branch "${res.activeBranch}"`, 'success');
+      // Refresh project tasks without resetting activeBranch back to defaultBranch
+      await projectService.getById(id).then(setProject).catch(() => {});
+      toast(`Switched to new branch "${createdBranch}"`, 'success');
     } catch (err) {
       toast(err.message || 'Could not create branch.', 'error');
     }
   };
 
   const handleDeleteRepoFile = async (filePath) => {
-    if (!window.confirm(`Delete ${filePath} from ${activeBranch}?`)) return;
     try {
       const res = await projectService.commitFiles(id, {
         branch: activeBranch,
         message: `chore: delete ${filePath}`,
         deletePaths: [filePath],
       });
+      repoReqSeqRef.current += 1;
       setRepo(res.data);
       setDirtyFiles({});
+      setConfirmDeleteFilePath('');
       const first = res.data.files?.[0];
       setSelectedFilePath(first?.path || '');
       setEditorContent(first?.content || '');
@@ -322,7 +352,7 @@ export default function ProjectBoard() {
       });
       setShowCreatePR(false);
       await loadRepo(activeBranch);
-      await loadProject();
+      await projectService.getById(id).then(setProject).catch(() => {});
       await handleOpenPRDetail(res.pr);
       setActiveTab('prs');
       toast(`Opened PR #${res.pr.number} (+15 XP)`, 'success');
@@ -361,9 +391,12 @@ export default function ProjectBoard() {
     setMerging(true);
     try {
       const res = await projectService.mergePullRequest(id, prId);
+      repoReqSeqRef.current += 1;
       setRepo(res.data);
-      setActiveBranch(res.data.activeBranch || 'main');
-      await loadProject();
+      setDirtyFiles({});
+      setCommitMessage('');
+      selectBranchState(res.data.activeBranch || 'main');
+      await projectService.getById(id).then(setProject).catch(() => {});
       const updatedPR = (res.data.pullRequests || []).find(p => p.id === prId);
       if (updatedPR) setSelectedPR(updatedPR);
       await refreshUser();
@@ -395,9 +428,13 @@ export default function ProjectBoard() {
     }
   };
 
-  const copyText = (text, label = 'Copied') => {
-    navigator.clipboard.writeText(text);
-    toast(`${label} to clipboard`, 'success');
+  const copyText = async (text, label = 'Copied') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`${label} to clipboard`, 'success');
+    } catch {
+      toast('Clipboard permission unavailable in this browser context.', 'warning');
+    }
   };
 
   // Kanban handlers
@@ -516,9 +553,80 @@ export default function ProjectBoard() {
       const updated = await projectService.deleteTask(project.id, taskId);
       setProject(updated);
       setSelectedTask(null);
+      setEditingTask(false);
       toast('Task deleted.', 'info');
     } catch (err) {
       toast(err.message || 'Could not delete task.', 'error');
+    }
+  };
+
+  const openTaskModal = (task) => {
+    setSelectedTask(task);
+    setEditingTask(false);
+    setEditTaskForm({
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || 'medium',
+      assigneeId: task.assigneeId || '',
+      dueDate: task.dueDate || '',
+      labels: (task.labels || []).join(', '),
+    });
+  };
+
+  const handleSaveTaskEdits = async (e) => {
+    e.preventDefault();
+    if (!selectedTask || !editTaskForm.title.trim()) return;
+    try {
+      const updated = await projectService.updateTask(project.id, selectedTask.id, {
+        title: editTaskForm.title.trim(),
+        description: editTaskForm.description.trim(),
+        priority: editTaskForm.priority,
+        assigneeId: editTaskForm.assigneeId,
+        dueDate: editTaskForm.dueDate,
+        labels: editTaskForm.labels.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+      });
+      setProject(updated);
+      const allCols = Object.values(updated.columns || {}).flat();
+      setSelectedTask(allCols.find(t => t.id === selectedTask.id) || null);
+      setEditingTask(false);
+      toast('Task updated.', 'success');
+    } catch (err) {
+      toast(err.message || 'Could not update task.', 'error');
+    }
+  };
+
+  const openProjectSettingsModal = () => {
+    if (!project) return;
+    setProjectForm({
+      name: project.name || '',
+      description: project.description || '',
+      deadline: project.deadline || '',
+      status: project.status || 'active',
+    });
+    setConfirmDeleteProject(false);
+    setShowProjectSettings(true);
+  };
+
+  const handleSaveProjectSettings = async (e) => {
+    e.preventDefault();
+    if (!projectForm.name.trim()) return;
+    try {
+      const updated = await projectService.update(project.id, projectForm);
+      setProject(updated);
+      setShowProjectSettings(false);
+      toast('Project settings saved.', 'success');
+    } catch (err) {
+      toast(err.message || 'Could not update project.', 'error');
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    try {
+      await projectService.remove(project.id);
+      toast('Project deleted.', 'info');
+      navigate('/projects');
+    } catch (err) {
+      toast(err.message || 'Could not delete project.', 'error');
     }
   };
 
@@ -549,8 +657,18 @@ export default function ProjectBoard() {
           <div style={{ width: 34 }} />
         </div>
 
-        {loading || !project ? (
+        {loading ? (
           <Skeleton height={480} borderRadius={10} />
+        ) : !project ? (
+          <div className="card" style={{ padding: 40, textAlign: 'center', maxWidth: 520, margin: '40px auto' }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 600, marginBottom: 8 }}>Project not found</h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: 18 }}>
+              This project may have been deleted or moved.
+            </p>
+            <Link to="/projects" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+              Back to Projects
+            </Link>
+          </div>
         ) : (
           <>
             {/* Header */}
@@ -603,6 +721,9 @@ export default function ProjectBoard() {
                   <button onClick={() => openAddTaskModal('todo')} className="btn btn-primary btn-sm">
                     <Plus size={14} /> New Task
                   </button>
+                  <button onClick={openProjectSettingsModal} className="btn btn-outline btn-sm" title="Project Settings" aria-label="Project Settings">
+                    <Settings size={14} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -613,7 +734,7 @@ export default function ProjectBoard() {
               gap: 12, marginBottom: 20, borderBottom: '1px solid var(--border-color)',
               paddingBottom: 10, flexWrap: 'wrap',
             }}>
-              <div style={{ display: 'flex', gap: 4, overflowX: 'auto' }} className="no-scrollbar">
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                 {WORKSPACE_TABS.map(tab => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
@@ -683,7 +804,7 @@ export default function ProjectBoard() {
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', gap: 14, flex: 1, overflowX: 'auto', paddingBottom: 12 }} className="no-scrollbar">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'start', paddingBottom: 12 }}>
                   {Object.entries(project.columns || {}).map(([colKey, rawTasks]) => {
                     const tasks = rawTasks.filter(t => {
                       const q = search.trim().toLowerCase();
@@ -698,7 +819,7 @@ export default function ProjectBoard() {
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => handleDrop(e, colKey)}
                         style={{
-                          minWidth: 285, flex: '1 0 285px',
+                          minHeight: 220,
                           background: 'var(--bg-secondary)',
                           border: '1px solid var(--border-color)',
                           borderRadius: 'var(--radius-lg)',
@@ -724,7 +845,7 @@ export default function ProjectBoard() {
                               key={task.id}
                               draggable
                               onDragStart={e => handleDragStart(e, task, colKey)}
-                              onClick={() => setSelectedTask(task)}
+                              onClick={() => openTaskModal(task)}
                               className={`kanban-card priority-${task.priority}`}
                               style={{ padding: 12, borderRadius: 'var(--radius-md)', cursor: 'pointer', background: 'var(--bg-primary)' }}
                             >
@@ -859,7 +980,7 @@ export default function ProjectBoard() {
                             {isDirty && <span style={{ color: 'var(--warning)', fontSize: '0.7rem' }}>●</span>}
                             {(repo.files || []).length > 1 && (
                               <button
-                                onClick={(e) => { e.stopPropagation(); handleDeleteRepoFile(f.path); }}
+                                onClick={(e) => { e.stopPropagation(); setConfirmDeleteFilePath(f.path); }}
                                 title="Delete file"
                                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 2 }}
                               >
@@ -1291,6 +1412,9 @@ git push -u squadup feat/my-feature`}
                   ))}
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
+                  <button onClick={() => setEditingTask(e => !e)} className="btn btn-outline btn-sm">
+                    <Edit3 size={13} /> {editingTask ? 'Cancel Edit' : 'Edit'}
+                  </button>
                   {!selectedTask.branchName && (
                     <button onClick={() => openBranchModalForTask(selectedTask)} className="btn btn-outline btn-sm">
                       <GitBranch size={13} /> Create Branch
@@ -1301,6 +1425,29 @@ git push -u squadup feat/my-feature`}
                   </button>
                 </div>
               </div>
+
+              {editingTask && (
+                <form onSubmit={handleSaveTaskEdits} style={{ padding: 14, borderRadius: 'var(--radius-md)', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <input className="input" value={editTaskForm.title} onChange={e => setEditTaskForm(f => ({ ...f, title: e.target.value }))} placeholder="Task title" required />
+                  <textarea className="input" rows={2} value={editTaskForm.description} onChange={e => setEditTaskForm(f => ({ ...f, description: e.target.value }))} placeholder="Description" />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                    <select className="input" value={editTaskForm.priority} onChange={e => setEditTaskForm(f => ({ ...f, priority: e.target.value }))}>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                    <select className="input" value={editTaskForm.assigneeId} onChange={e => setEditTaskForm(f => ({ ...f, assigneeId: e.target.value }))}>
+                      {(project?.squadMembers || []).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </select>
+                    <input type="date" className="input" value={editTaskForm.dueDate} onChange={e => setEditTaskForm(f => ({ ...f, dueDate: e.target.value }))} />
+                  </div>
+                  <input className="input" value={editTaskForm.labels} onChange={e => setEditTaskForm(f => ({ ...f, labels: e.target.value }))} placeholder="Labels (comma-separated)" />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="submit" className="btn btn-primary btn-sm">Save Task</button>
+                  </div>
+                </form>
+              )}
 
               {selectedTask.description && (
                 <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.88rem' }}>{selectedTask.description}</p>
@@ -1448,6 +1595,64 @@ git push -u squadup feat/my-feature`}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" onClick={() => setShowCreatePR(false)} className="btn btn-ghost">Cancel</button>
               <button type="submit" className="btn btn-primary">Create Pull Request</button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Delete File Confirmation Modal */}
+        <Modal isOpen={Boolean(confirmDeleteFilePath)} onClose={() => setConfirmDeleteFilePath('')} title="Delete Repository File">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Delete <code style={{ fontFamily: 'var(--font-mono)' }}>{confirmDeleteFilePath}</code> from branch <code style={{ fontFamily: 'var(--font-mono)' }}>{activeBranch}</code>? This creates a new commit removing the file.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmDeleteFilePath('')}>Cancel</button>
+              <button type="button" className="btn btn-primary" style={{ background: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={() => handleDeleteRepoFile(confirmDeleteFilePath)}>
+                Delete File
+              </button>
+            </div>
+          </div>
+        </Modal>
+
+        {/* Project Settings & Delete Modal */}
+        <Modal isOpen={showProjectSettings} onClose={() => setShowProjectSettings(false)} title="Project Settings">
+          <form onSubmit={handleSaveProjectSettings} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <label className="form-label">Project Name</label>
+              <input className="input" value={projectForm.name} onChange={e => setProjectForm(f => ({ ...f, name: e.target.value }))} required />
+            </div>
+            <div>
+              <label className="form-label">Description</label>
+              <textarea className="input" rows={3} value={projectForm.description} onChange={e => setProjectForm(f => ({ ...f, description: e.target.value }))} />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div>
+                <label className="form-label">Status</label>
+                <select className="input" value={projectForm.status} onChange={e => setProjectForm(f => ({ ...f, status: e.target.value }))}>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Target Deadline</label>
+                <input type="date" className="input" value={projectForm.deadline} onChange={e => setProjectForm(f => ({ ...f, deadline: e.target.value }))} />
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-color)' }}>
+              {!confirmDeleteProject ? (
+                <button type="button" onClick={() => setConfirmDeleteProject(true)} className="btn btn-ghost btn-sm" style={{ color: 'var(--accent)' }}>
+                  <Trash2 size={14} /> Delete Project
+                </button>
+              ) : (
+                <button type="button" onClick={handleDeleteProject} className="btn btn-primary btn-sm" style={{ background: 'var(--accent)', borderColor: 'var(--accent)' }}>
+                  Confirm Permanent Delete
+                </button>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowProjectSettings(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Save Settings</button>
+              </div>
             </div>
           </form>
         </Modal>
